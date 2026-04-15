@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>短语分类闯关 - 高中英语</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft YaHei",system-ui}
+body{background:#f5f7fa;padding:20px;max-width:1000px;margin:0 auto}
+.title{text-align:center;font-size:24px;margin:20px 0;color:#222}
+.tip{text-align:center;color:#666;margin-bottom:20px}
+
+.categories{
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr 1fr;
+  gap:12px;
+  margin-bottom:30px;
+}
+.cat{
+  background:white;
+  border-radius:12px;
+  padding:16px;
+  min-height:280px;
+  border:2px solid #ddd;
+}
+.cat h3{
+  text-align:center;
+  margin-bottom:12px;
+  padding-bottom:8px;
+  border-bottom:1px solid #eee;
+  color:#333;
+}
+.cat1{border-color:#1890ff}
+.cat2{border-color:#722ed1}
+.cat3{border-color:#fa8c16}
+.cat4{border-color:#52c41a}
+.cat1 h3{color:#1890ff}
+.cat2 h3{color:#722ed1}
+.cat3 h3{color:#fa8c16}
+.cat4 h3{color:#52c41a}
+
+.words{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  justify-content:center;
+  margin-bottom:20px;
+  min-height:100px;
+}
+.word{
+  padding:10px 14px;
+  background:white;
+  border:1px solid #ddd;
+  border-radius:8px;
+  cursor:grab;
+  user-select:none;
+}
+.word:active{cursor:grabbing}
+.word.placed{opacity:0.3;pointer-events:none}
+
+.msg{text-align:center;font-size:17px;margin:10px 0;height:24px}
+.correct{color:#52c41a}
+.error{color:#ff4d4f}
+.btns{text-align:center;margin-top:20px}
+button{
+  padding:10px 22px;
+  font-size:16px;
+  border:none;
+  border-radius:8px;
+  background:#1890ff;
+  color:white;
+  cursor:pointer;
+  margin:0 6px;
+}
+button:disabled{background:#ccc}
+
+/* 全对弹出解析面板 */
+.modal{
+  position:fixed;
+  top:0;left:0;
+  width:100%;height:100%;
+  background:rgba(0,0,0,0.5);
+  display:none;
+  justify-content:center;
+  align-items:center;
+  z-index:999;
+}
+.modal-content{
+  background:white;
+  width:90%;max-width:700px;
+  max-height:80vh;
+  padding:24px;
+  border-radius:12px;
+  overflow-y:auto;
+}
+.modal-content h3{
+  text-align:center;margin-bottom:16px;color:#1890ff
+}
+.phrase-item{
+  padding:10px 0;
+  border-bottom:1px solid #eee;
+}
+.phrase-item .en{font-weight:bold}
+.phrase-item .cn{color:#666}
+.phrase-item .eg{color:#1890ff;margin-top:4px;font-size:14px}
+#closeModal{
+  margin-top:20px;
+  background:#1890ff;
+  color:white;
+  padding:10px 20px;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<div class="title">📚 短语分类闯关（高考作文版）</div>
+<div class="tip">拖拽短语到对应分类，作文直接套用！</div>
+
+<div class="words" id="words"></div>
+<div class="msg" id="msg"></div>
+
+<div class="categories">
+  <div class="cat cat1" data-cat="study"><h3>📖 学习类</h3><div class="items"></div></div>
+  <div class="cat cat2" data-cat="social"><h3>👥 社交类</h3><div class="items"></div></div>
+  <div class="cat cat3" data-cat="emotion"><h3>❤️ 情感态度</h3><div class="items"></div></div>
+  <div class="cat cat4" data-cat="env"><h3>🌱 环境生活</h3><div class="items"></div></div>
+</div>
+
+<div class="btns">
+  <button id="check">提交答案</button>
+  <button id="reset">刷新题目</button>
+</div>
+
+<!-- 全对弹出解析 -->
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <h3>🎉 全部正确！本次短语解析</h3>
+    <div id="analysisList"></div>
+    <button id="closeModal">关闭</button>
+  </div>
+</div>
+
+<script>
+// 带完整解析的短语库（词性+中文+例句）
+const bank = [
+  { text: "take part in", cat: "social", type: "动词短语", cn: "参加", example: "Students should take part in social activities." },
+  { text: "focus on", cat: "study", type: "动词短语", cn: "集中于；专注于", example: "We must focus on our study." },
+  { text: "get along with", cat: "social", type: "动词短语", cn: "与……相处", example: "It’s important to get along with classmates." },
+  { text: "be responsible for", cat: "emotion", type: "动词短语", cn: "对……负责", example: "Everyone should be responsible for their actions." },
+  { text: "pay attention to", cat: "study", type: "动词短语", cn: "注意；重视", example: "Please pay attention to your spelling." },
+  { text: "deal with", cat: "env", type: "动词短语", cn: "处理；应对", example: "We should learn to deal with pollution." },
+  { text: "look forward to", cat: "emotion", type: "动词短语", cn: "期待；盼望", example: "I look forward to your reply." },
+  { text: "keep in touch with", cat: "social", type: "动词短语", cn: "与……保持联系", example: "We should keep in touch with old friends." },
+  { text: "make a difference", cat: "env", type: "动词短语", cn: "有影响；起作用", example: "Everyone can make a difference to the environment." },
+  { text: "come up with", cat: "study", type: "动词短语", cn: "提出；想出", example: "He came up with a good idea." },
+  { text: "be proud of", cat: "emotion", type: "动词短语", cn: "为……自豪", example: "We are proud of our country." },
+  { text: "take advantage of", cat: "study", type: "动词短语", cn: "利用", example: "We should take advantage of every chance to learn." },
+  { text: "depend on", cat: "social", type: "动词短语", cn: "依靠；取决于", example: "We shouldn’t always depend on parents." },
+  { text: "contribute to", cat: "env", type: "动词短语", cn: "为……做贡献；导致", example: "Everyone can contribute to protecting the earth." },
+  { text: "be aware of", cat: "emotion", type: "动词短语", cn: "意识到；知道", example: "We should be aware of the importance of health." }
+];
+
+let currentSet = [];
+let userMap = new Map();
+
+function shuffle(a) {
+  const arr = [...a];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function init() {
+  currentSet = shuffle([...bank]).slice(0, 10);
+  userMap.clear();
+  renderWords();
+  renderCats();
+  document.getElementById('msg').innerText = '';
+  document.getElementById('check').disabled = false;
+  document.getElementById('modal').style.display = 'none';
+}
+
+function renderWords() {
+  const dom = document.getElementById('words');
+  dom.innerHTML = '';
+  currentSet.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'word';
+    div.innerText = item.text;
+    div.draggable = true;
+    div.dataset.text = item.text;
+    dom.appendChild(div);
+
+    div.addEventListener('dragstart', () => {
+      div.classList.add('dragging');
+    });
+    div.addEventListener('dragend', () => {
+      div.classList.remove('dragging');
+    });
+  });
+}
+
+function renderCats() {
+  document.querySelectorAll('.cat .items').forEach(d => d.innerHTML = '');
+}
+
+// 拖拽支持来回移动（可反复修改）
+document.querySelectorAll('.cat, #words').forEach(area => {
+  area.addEventListener('dragover', e => {
+    e.preventDefault();
+    const dragging = document.querySelector('.dragging');
+    if (!dragging) return;
+    if (area.classList.contains('cat')) {
+      area.querySelector('.items').appendChild(dragging);
+    } else {
+      area.appendChild(dragging);
+    }
+  });
+
+  area.addEventListener('drop', e => {
+    e.preventDefault();
+    const dragging = document.querySelector('.dragging');
+    if (!dragging) return;
+    const text = dragging.dataset.text;
+    if (area.classList.contains('cat')) {
+      const catName = area.dataset.cat;
+      userMap.set(text, catName);
+    } else {
+      userMap.delete(text);
+    }
+  });
+});
+
+// 提交答案（支持反复提交，直到全对）
+document.getElementById('check').addEventListener('click', () => {
+  if (userMap.size !== currentSet.length) {
+    document.getElementById('msg').innerText = '❌ 请把所有短语分类完成';
+    document.getElementById('msg').className = 'error';
+    return;
+  }
+
+  let correct = 0;
+  let total = currentSet.length;
+
+  currentSet.forEach(item => {
+    const userCat = userMap.get(item.text);
+    if (userCat === item.cat) correct++;
+  });
+
+  const msg = document.getElementById('msg');
+  if (correct === total) {
+    msg.innerText = `✅ 全部正确！太棒了`;
+    msg.className = 'correct';
+    document.getElementById('check').disabled = true;
+    showAnalysis();
+  } else {
+    // 不全对 → 显示提示，不锁定，可继续修改
+    msg.innerText = `成功匹配 ${correct}个/${total}，继续加油哦`;
+    msg.className = 'error';
+  }
+});
+
+// 全对 → 显示短语解析
+function showAnalysis() {
+  const list = document.getElementById('analysisList');
+  list.innerHTML = '';
+  currentSet.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'phrase-item';
+    div.innerHTML = `
+      <div class="en">${p.text}</div>
+      <div class="type">【${p.type}】</div>
+      <div class="cn">${p.cn}</div>
+      <div class="eg">例句：${p.example}</div>
+    `;
+    list.appendChild(div);
+  });
+  document.getElementById('modal').style.display = 'flex';
+}
+
+document.getElementById('closeModal').addEventListener('click', () => {
+  document.getElementById('modal').style.display = 'none';
+});
+
+document.getElementById('reset').addEventListener('click', init);
+init();
+</script>
+</body>
+</html>
